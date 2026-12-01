@@ -4,6 +4,7 @@ dist/
 **/dist/
 build/
 **/build/
+packages/qa-pilot/assets/web/
 .DS_Store
 *.log
 

@@ -1,6 +1,6 @@
 {
   "name": "qa-pilot-monorepo",
-  "version": "0.0.4",
+  "version": "0.1.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -11,6 +11,7 @@
   "scripts": {
     "build": "npm --prefix packages/qa-pilot run build",
     "dev": "npm --prefix packages/qa-pilot run dev",
+    "web": "concurrently \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
     "test": "npm --prefix packages/qa-pilot test",
     "publish:npm": "cd packages/qa-pilot && npm publish --access public"
   },

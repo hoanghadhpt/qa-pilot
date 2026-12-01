@@ -211,8 +211,8 @@ export async function runCli(rawArgs: string[]): Promise<number> {
     });
     if (baseRes.written) summary.filesAffected.push(basePath);
 
-    // Ensure test directories exist
-    const subDirs = ['tests/e2e', 'tests/suites', 'tests/fixtures/auth'];
+    // Ensure test directories exist (including Adaptive Knowledge Graph workspace)
+    const subDirs = ['tests/e2e', 'tests/suites', 'tests/fixtures/auth', 'tests/knowledge'];
     for (const sub of subDirs) {
       const fullSub = path.join(targetDir, sub);
       await ensureDir(fullSub, options.dryRun);
@@ -223,6 +223,16 @@ export async function runCli(rawArgs: string[]): Promise<number> {
       });
     }
 
+    const knowledgeConfigPath = path.join(targetDir, 'tests/knowledge/config.json');
+    await writeFileSafe(
+      knowledgeConfigPath,
+      JSON.stringify({ appAliases: {}, syncMarkdownNotes: true }, null, 2) + '\n',
+      {
+        dryRun: options.dryRun,
+        force: false
+      }
+    );
+
     summary.scaffoldCreated = true;
   }
 
@@ -231,6 +241,7 @@ export async function runCli(rawArgs: string[]): Promise<number> {
   console.log(`  - Quy tắc Coding Agent đã tạo/cập nhật: ${summary.adaptersCount} adapter`);
   console.log(`  - Tầng MCP Server (.mcp.json)         : ${summary.mcpConfigured ? 'Đã cấu hình' : 'Bỏ qua'}`);
   console.log(`  - Khung Playwright E2E (tests/)       : ${summary.scaffoldCreated ? 'Đã khởi tạo' : 'Bỏ qua'}`);
+  console.log(`  - Knowledge Graph (tests/knowledge/)  : ${summary.scaffoldCreated ? 'Đã khởi tạo (xem đồ thị: npx qa-pilot knowledge open)' : 'Bỏ qua'}`);
   if (options.dryRun) {
     console.log(`\n[DRY RUN] Không có thay đổi nào được ghi vào đĩa.`);
   }

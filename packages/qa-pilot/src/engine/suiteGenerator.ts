@@ -2,6 +2,7 @@ import { TestSuite, TestCase, TestStep, CasePriority, CaseType } from '../types.
 import { suiteManager } from './suiteManager.js';
 import { browserManager } from './browserManager.js';
 import { midsceneBridge } from './midsceneBridge.js';
+import { knowledgeFeedbackLoop, knowledgeRetriever } from '../knowledge/index.js';
 
 export interface GenerateSuiteOptions {
   module: string;
@@ -49,11 +50,27 @@ export class SuiteGenerator {
       }
     }
 
+    // Recall kiến thức đã học cho App/URL này TRƯỚC khi sinh test cases
+    const recalledKnowledge = knowledgeRetriever.query({
+      url,
+      query: `${moduleName} ${prompt || ''}`.trim(),
+      limit: 6,
+    });
+
+    const knowledgePreconditions = recalledKnowledge.hits
+      .filter((h) => h.node.category === 'flaky_workaround' || h.node.category === 'business_rule' || h.node.category === 'auth_flow')
+      .slice(0, 3)
+      .map((h) => `[Knowledge:${h.node.category}] ${h.node.title}`);
+
     // Sinh các ca kiểm thử theo Heuristic Framework
     const testCases: TestCase[] = [];
 
     // 1. Happy Path (P1)
-    testCases.push(this.buildHappyPathCase(moduleName, url, discoveredFields, pageTitle, prompt));
+    const happyCase = this.buildHappyPathCase(moduleName, url, discoveredFields, pageTitle, prompt);
+    if (knowledgePreconditions.length > 0) {
+      happyCase.preconditions = Array.from(new Set([...happyCase.preconditions, ...knowledgePreconditions]));
+    }
+    testCases.push(happyCase);
 
     // 2. Negative Validation - Bỏ trống trường bắt buộc (P1)
     testCases.push(this.buildNegativeRequiredCase(moduleName, url, discoveredFields));
@@ -76,6 +93,30 @@ export class SuiteGenerator {
     // 8. State Idempotency - Ngăn chặn click đúp / Submit lặp (P2)
     testCases.push(this.buildIdempotencyCase(moduleName, url));
 
+    // 9. Knowledge-Driven Regression Cases cho các lỗi đã biết (known_defect trọng số cao)
+    const knownDefects = recalledKnowledge.hits
+      .filter((h) => h.node.category === 'known_defect' && h.node.metrics.effectiveWeight >= 0.45)
+      .slice(0, 2);
+    knownDefects.forEach((hit, idx) => {
+      testCases.push({
+        id: `TC-REG-${String(idx + 1).padStart(2, '0')}`,
+        title: `[Regression] Xác minh không tái phát: ${hit.node.title.slice(0, 70)}`,
+        description: `Sinh tự động từ Adaptive Knowledge Graph (${hit.node.id}, weight=${hit.node.metrics.effectiveWeight}): ${hit.node.content}`,
+        priority: 'P2',
+        type: 'negative_validation',
+        tags: [moduleName, 'regression', 'knowledge-driven'],
+        preconditions: [`Tham chiếu kiến thức [${hit.node.id}]`],
+        steps: [
+          {
+            step: 1,
+            action: url ? `Mở trang ${url} và tái hiện điều kiện kiểm tra lỗi đã biết` : `Kiểm tra luồng liên quan đến "${hit.node.title}"`,
+            expected: 'Trang hoạt động ổn định, không tái phát lỗi Triple-Oracle',
+          },
+        ],
+        assertions: [`Không xuất hiện lỗi "${hit.node.title}" trong UI, Console hoặc Network`],
+      });
+    });
+
     const now = new Date().toISOString();
     const suite: TestSuite = {
       id: suiteId,
@@ -92,6 +133,13 @@ export class SuiteGenerator {
 
     // Lưu vào kho Test-as-Code YAML
     await suiteManager.saveSuite(suite);
+
+    // Ghi nhận cấu trúc form và liên kết Suite vào Adaptive Knowledge Graph
+    try {
+      knowledgeFeedbackLoop.onSuiteGenerated(suite, discoveredFields);
+    } catch {
+      // Non-fatal knowledge hook
+    }
 
     return suite;
   }

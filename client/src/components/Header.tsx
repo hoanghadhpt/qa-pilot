@@ -1,8 +1,13 @@
 import React from 'react';
-import { Button, Select, Space, Tag, Typography, Switch } from 'antd';
+import { Button, Segmented, Select, Space, Tag, Typography, Switch } from 'antd';
+import { ApartmentOutlined, ExperimentOutlined } from '@ant-design/icons';
 import { AiAgentInfo, CdpStatus, EnvironmentConfig, GitStatus } from '../types';
 
+export type StudioView = 'studio' | 'knowledge';
+
 interface HeaderProps {
+  activeView: StudioView;
+  onViewChange: (view: StudioView) => void;
   projectId: string;
   onProjectChange: (projectId: string) => void;
   environment: string;
@@ -19,6 +24,8 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({
+  activeView,
+  onViewChange,
   projectId,
   onProjectChange,
   environment,
@@ -42,6 +49,16 @@ export const Header: React.FC<HeaderProps> = ({
         <Typography.Text strong style={{ fontSize: 15 }}>
           QA Pilot
         </Typography.Text>
+
+        <Segmented
+          size="small"
+          value={activeView}
+          onChange={(val) => onViewChange(val as StudioView)}
+          options={[
+            { label: 'Test Studio', value: 'studio', icon: <ExperimentOutlined /> },
+            { label: 'Knowledge Graph', value: 'knowledge', icon: <ApartmentOutlined /> },
+          ]}
+        />
 
         <Space size="small">
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>

@@ -3,6 +3,7 @@ import { midsceneBridge } from '../engine/midsceneBridge.js';
 import { reportManager } from '../engine/reportManager.js';
 import { envManager } from '../security/envManager.js';
 import { guardrail } from '../security/guardrail.js';
+import { knowledgeFeedbackLoop } from '../knowledge/index.js';
 
 export async function handleNavigate(args: { url: string }) {
   let session = reportManager.getCurrentSession();
@@ -46,11 +47,21 @@ export async function handleNavigate(args: { url: string }) {
     screenshotAfter: screenshotPath
   });
 
+  let knowledgeHintSection = '';
+  try {
+    const recall = knowledgeFeedbackLoop.onNavigate(args.url, session.environment.name);
+    if (recall.hits.length > 0) {
+      knowledgeHintSection = `\n\n[Knowledge Graph Hints (${recall.hits.length})]:\n${recall.summaryText}`;
+    }
+  } catch {
+    // Non-fatal knowledge hook
+  }
+
   return {
     content: [
       {
         type: 'text',
-        text: `Đã điều hướng thành công đến: ${args.url}\nTiêu đề trang: "${title}" (${durationMs}ms)`
+        text: `Đã điều hướng thành công đến: ${args.url}\nTiêu đề trang: "${title}" (${durationMs}ms)${knowledgeHintSection}`
       }
     ]
   };

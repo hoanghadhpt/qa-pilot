@@ -11,6 +11,7 @@ import { midsceneBridge } from './midsceneBridge.js';
 import { oracleWatcher } from './oracleWatcher.js';
 import { authManager } from './authManager.js';
 import { suiteReportManager } from './suiteReportManager.js';
+import { knowledgeFeedbackLoop } from '../knowledge/index.js';
 
 export interface RunSuiteOptions {
   suiteId: string;
@@ -34,6 +35,15 @@ export class SuiteRunner {
     const { suiteId, module: moduleName, filterTags, priority, headless = false } = options;
 
     const suite = await suiteManager.loadSuite(suiteId, moduleName);
+
+    // Recall knowledge relevant to this suite before execution
+    try {
+      if (suite.target_url) {
+        knowledgeFeedbackLoop.onNavigate(suite.target_url, suite.environment);
+      }
+    } catch {
+      // Non-fatal
+    }
 
     // Đảm bảo trình duyệt đã khởi động
     let page = browserManager.getPage();
@@ -233,6 +243,13 @@ export class SuiteRunner {
     const reportPath = await suiteReportManager.generateSuiteReport(run);
     run.reportPath = reportPath;
     this.latestRun = run;
+
+    // Tự động cập nhật Adaptive Knowledge Graph sau phiên chạy suite
+    try {
+      knowledgeFeedbackLoop.onSuiteRunFinished(run, suite);
+    } catch {
+      // Non-fatal knowledge hook
+    }
 
     return run;
   }

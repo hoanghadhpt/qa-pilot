@@ -1,5 +1,7 @@
 import { browserManager } from '../engine/browserManager.js';
 import { authManager } from '../engine/authManager.js';
+import { reportManager } from '../engine/reportManager.js';
+import { knowledgeFeedbackLoop } from '../knowledge/index.js';
 
 export interface AuthSaveArgs {
   role: string;
@@ -22,6 +24,20 @@ export async function handleAuthSave(args: AuthSaveArgs) {
 
   const profile = await authManager.saveSession(role, context, description);
   const statusResult = authManager.inspectStatus(profile.storageState, role);
+
+  try {
+    const session = reportManager.getCurrentSession();
+    knowledgeFeedbackLoop.onAuthEvent({
+      action: 'save',
+      role,
+      domains: statusResult.domains,
+      statusMessage: statusResult.message,
+      activeEnv: session?.environment.name,
+      url: session?.currentUrl,
+    });
+  } catch {
+    // Non-fatal
+  }
 
   return {
     content: [

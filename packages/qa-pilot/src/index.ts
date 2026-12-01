@@ -24,6 +24,13 @@ import { handleRunSuite } from './tools/suiteRun.js';
 import { handleListSuites } from './tools/suiteList.js';
 import { handleGetSuiteReport } from './tools/suiteReport.js';
 import { handleExportSuite } from './tools/suiteExport.js';
+import {
+  handleKnowledgeQuery,
+  handleKnowledgeUpsert,
+  handleKnowledgeFeedback,
+  handleKnowledgeVisualize,
+  handleKnowledgeStats,
+} from './tools/knowledge.js';
 import { globalRedactor } from './security/redactor.js';
 
 const server = new Server(
@@ -334,6 +341,179 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
         },
       },
       {
+        name: 'qa_knowledge_query',
+        description: 'Tra cứu tri thức từ Adaptive Knowledge Graph theo App, Môi trường, Loại kiến thức, URL hoặc từ khóa (trả kèm trọng số và liên kết 1-hop)',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            query: {
+              type: 'string',
+              description: 'Từ khóa tìm kiếm ngữ nghĩa/BM25 (tùy chọn)',
+            },
+            appId: {
+              type: 'string',
+              description: 'Tên ứng dụng cần lọc (VD: "saucedemo")',
+            },
+            environment: {
+              type: 'string',
+              description: 'Môi trường (local, staging, uat, production, global)',
+            },
+            category: {
+              type: 'string',
+              enum: ['ui_pattern', 'business_rule', 'auth_flow', 'api_contract', 'known_defect', 'flaky_workaround', 'test_data', 'heuristic'],
+              description: 'Loại kiến thức cần lọc',
+            },
+            url: {
+              type: 'string',
+              description: 'URL hiện tại để tự suy luận App, Env và Page pattern',
+            },
+            tags: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Lọc theo danh sách tags',
+            },
+            minWeight: {
+              type: 'number',
+              description: 'Ngưỡng trọng số tối thiểu (0.0 - 1.0, mặc định 0.15)',
+            },
+            limit: {
+              type: 'number',
+              description: 'Số lượng kết quả tối đa (mặc định 8)',
+            },
+          },
+        },
+      },
+      {
+        name: 'qa_knowledge_upsert',
+        description: 'Thêm mới hoặc cập nhật kiến thức vào Adaptive Knowledge Graph (tự động phân loại App, Môi trường, Loại kiến thức, chống trùng lặp AUDN và tạo liên kết đồ thị)',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            id: {
+              type: 'string',
+              description: 'ID node cần cập nhật trực tiếp (bỏ trống để tự động thêm mới hoặc gộp trùng)',
+            },
+            title: {
+              type: 'string',
+              description: 'Tiêu đề ngắn gọn của kiến thức',
+            },
+            content: {
+              type: 'string',
+              description: 'Nội dung chi tiết của kiến thức',
+            },
+            appId: {
+              type: 'string',
+              description: 'Tên app (tùy chọn — sẽ tự phân loại từ url nếu bỏ trống)',
+            },
+            environment: {
+              type: 'string',
+              description: 'Tên môi trường (tùy chọn — sẽ tự phân loại từ url/session nếu bỏ trống)',
+            },
+            category: {
+              type: 'string',
+              enum: ['ui_pattern', 'business_rule', 'auth_flow', 'api_contract', 'known_defect', 'flaky_workaround', 'test_data', 'heuristic'],
+              description: 'Loại kiến thức (tùy chọn — sẽ tự động phân loại nếu bỏ trống)',
+            },
+            url: {
+              type: 'string',
+              description: 'URL liên quan để tự suy luận app, env và gắn liên kết tới Page',
+            },
+            tags: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Các nhãn phân loại bổ sung',
+            },
+            pinned: {
+              type: 'boolean',
+              description: 'Ghim kiến thức quan trọng để không bị suy giảm trọng số theo thời gian',
+            },
+            suiteId: {
+              type: 'string',
+              description: 'Liên kết với Test Suite',
+            },
+            caseId: {
+              type: 'string',
+              description: 'Liên kết với Test Case',
+            },
+            role: {
+              type: 'string',
+              description: 'Liên kết với Auth Role',
+            },
+            relatedNodeIds: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Danh sách ID các node kiến thức liên quan (mặc định chỉ nối trong cùng 1 App)',
+            },
+            allowCrossAppLinks: {
+              type: 'boolean',
+              default: false,
+              description: 'Mặc định false để cô lập tuyệt đối các App độc lập. Chỉ bật true khi người dùng chủ động yêu cầu liên kết xuyên App trong phiên chat.',
+            },
+            crossAppReason: {
+              type: 'string',
+              description: 'Ghi chú lý do liên kết xuyên App (khi allowCrossAppLinks=true)',
+            },
+            supersedesId: {
+              type: 'string',
+              description: 'ID kiến thức cũ bị thay thế bởi kiến thức mới này (non-destructive)',
+            },
+          },
+          required: ['title', 'content'],
+        },
+      },
+      {
+        name: 'qa_knowledge_feedback',
+        description: 'Gửi phản hồi (helpful, outdated, wrong, pin, unpin, archive, supersede) để điều chỉnh trọng số và trạng thái kiến thức',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            nodeId: {
+              type: 'string',
+              description: 'ID của Knowledge Node',
+            },
+            outcome: {
+              type: 'string',
+              enum: ['helpful', 'outdated', 'wrong', 'pin', 'unpin', 'archive', 'supersede'],
+              description: 'Loại phản hồi',
+            },
+            note: {
+              type: 'string',
+              description: 'Ghi chú bổ sung (tùy chọn)',
+            },
+            supersededById: {
+              type: 'string',
+              description: 'ID kiến thức thay thế (dùng khi outcome=supersede)',
+            },
+          },
+          required: ['nodeId', 'outcome'],
+        },
+      },
+      {
+        name: 'qa_knowledge_visualize',
+        description: 'Sinh tệp HTML đồ thị kiến thức tương tác (offline) giúp người dùng trực quan hóa trọng số và liên kết 1-2 hop giữa App, Môi trường, Page, Suite và Kiến thức',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            appId: {
+              type: 'string',
+              description: 'Lọc mặc định theo App (tùy chọn)',
+            },
+            environment: {
+              type: 'string',
+              description: 'Lọc mặc định theo Môi trường (tùy chọn)',
+            },
+          },
+        },
+      },
+      {
+        name: 'qa_knowledge_stats',
+        description: 'Xem thống kê tổng quan Adaptive Knowledge Graph theo App, Môi trường, Loại kiến thức, Top trọng số và các mục cần rà soát',
+        inputSchema: {
+          type: 'object',
+          properties: {},
+        },
+      },
+      {
         name: 'qa_close_browser',
         description: 'Đóng trình duyệt và dọn dẹp phiên kiểm thử',
         inputSchema: {
@@ -402,6 +582,21 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         break;
       case 'qa_export_suite':
         result = await handleExportSuite(args as any);
+        break;
+      case 'qa_knowledge_query':
+        result = await handleKnowledgeQuery((args as any) || {});
+        break;
+      case 'qa_knowledge_upsert':
+        result = await handleKnowledgeUpsert(args as any);
+        break;
+      case 'qa_knowledge_feedback':
+        result = await handleKnowledgeFeedback(args as any);
+        break;
+      case 'qa_knowledge_visualize':
+        result = await handleKnowledgeVisualize((args as any) || {});
+        break;
+      case 'qa_knowledge_stats':
+        result = await handleKnowledgeStats();
         break;
       case 'qa_close_browser':
         await browserManager.close();

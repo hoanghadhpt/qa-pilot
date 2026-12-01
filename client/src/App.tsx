@@ -8,15 +8,17 @@ import {
   TestRunSummary,
   TestSpec,
 } from './types';
-import { Header } from './components/Header';
+import { Header, StudioView } from './components/Header';
 import { SuiteSidebar } from './components/SuiteSidebar';
 import { StepEditor } from './components/StepEditor';
 import { EvidenceViewer } from './components/EvidenceViewer';
 import { GenerateSpecModal } from './components/GenerateSpecModal';
 import { ConflictModal } from './components/ConflictModal';
+import { KnowledgeGraphView } from './components/KnowledgeGraphView';
 import { useTestRunner } from './hooks/useTestRunner';
 
 export const App: React.FC = () => {
+  const [activeView, setActiveView] = useState<StudioView>('studio');
   const [projectId, setProjectId] = useState('default');
   const [environment, setEnvironment] = useState('local');
   const [environments, setEnvironments] = useState<EnvironmentConfig[]>([
@@ -240,6 +242,8 @@ export const App: React.FC = () => {
     >
       <div className="app-shell">
         <Header
+          activeView={activeView}
+          onViewChange={setActiveView}
           projectId={projectId}
           onProjectChange={setProjectId}
           environment={environment}
@@ -257,6 +261,9 @@ export const App: React.FC = () => {
           }}
         />
 
+        {activeView === 'knowledge' ? (
+          <KnowledgeGraphView />
+        ) : (
         <div className="workspace-grid">
           <SuiteSidebar
             specs={specs}
@@ -298,6 +305,7 @@ export const App: React.FC = () => {
             onApplySuggestedSelector={handleApplySuggestedSelector}
           />
         </div>
+        )}
 
         <GenerateSpecModal
           open={isGeneratorOpen}

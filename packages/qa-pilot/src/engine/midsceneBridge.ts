@@ -4,6 +4,7 @@ import { reportManager } from './reportManager.js';
 import { oracleWatcher } from './oracleWatcher.js';
 import { modelConfigManager } from '../security/modelConfig.js';
 import { globalRedactor } from '../security/redactor.js';
+import { knowledgeFeedbackLoop } from '../knowledge/index.js';
 
 export interface ActionOptions {
   optional?: boolean;
@@ -90,6 +91,20 @@ export class MidsceneBridge {
 
       modelConfigManager.recordTurnEstimation(action, msg);
 
+      try {
+        const session = reportManager.getCurrentSession();
+        knowledgeFeedbackLoop.onStepResult({
+          stepType: 'act',
+          instruction: action,
+          success: true,
+          url: this.page.url(),
+          activeEnv: session?.environment.name,
+          oracleIssues: issueSummary,
+        });
+      } catch {
+        // Non-fatal knowledge hook
+      }
+
       return {
         success: true,
         message: msg,
@@ -117,6 +132,20 @@ export class MidsceneBridge {
           message: `Bước tùy chọn gặp cảnh báo: ${err.message}`,
           screenshot: screenshotAfter
         };
+      }
+
+      try {
+        const session = reportManager.getCurrentSession();
+        knowledgeFeedbackLoop.onStepResult({
+          stepType: 'act',
+          instruction: action,
+          success: false,
+          url: this.page?.url(),
+          activeEnv: session?.environment.name,
+          errorMessage: err.message,
+        });
+      } catch {
+        // Non-fatal knowledge hook
       }
 
       return {
@@ -155,6 +184,20 @@ export class MidsceneBridge {
       });
 
       modelConfigManager.recordTurnEstimation(assertion, `Xác thực ĐẠT: "${assertion}"`);
+
+      try {
+        const session = reportManager.getCurrentSession();
+        knowledgeFeedbackLoop.onStepResult({
+          stepType: 'assert',
+          instruction: assertion,
+          success: true,
+          url: this.page.url(),
+          activeEnv: session?.environment.name,
+        });
+      } catch {
+        // Non-fatal
+      }
+
       return {
         passed: true,
         message: `Xác thực ĐẠT: "${assertion}" (${durationMs}ms)`,
@@ -173,6 +216,20 @@ export class MidsceneBridge {
         errorMessage: err.message,
         screenshotAfter
       });
+
+      try {
+        const session = reportManager.getCurrentSession();
+        knowledgeFeedbackLoop.onStepResult({
+          stepType: 'assert',
+          instruction: assertion,
+          success: false,
+          url: this.page?.url(),
+          activeEnv: session?.environment.name,
+          errorMessage: err.message,
+        });
+      } catch {
+        // Non-fatal
+      }
 
       return {
         passed: false,

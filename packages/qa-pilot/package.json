@@ -1,6 +1,6 @@
 {
   "name": "qa-pilot",
-  "version": "0.0.4",
+  "version": "0.1.0",
   "description": "Agentic AI Web Testing Platform for Antigravity, Cursor, Claude Code, Copilot & 10+ Coding Agents",
   "main": "dist/index.js",
   "type": "module",
@@ -14,13 +14,14 @@
     "qa-pilot-mcp": "bin/qa-pilot.js"
   },
   "scripts": {
-    "copy-assets": "node -e \"import fs from 'node:fs'; fs.cpSync('../../.agents/skills/qa-pilot', './assets/skills/qa-pilot', { recursive: true });\"",
-    "build": "npm run copy-assets && tsc",
+    "build-web": "npm --prefix ../../client run build",
+    "copy-assets": "node -e \"import fs from 'node:fs'; fs.cpSync('../../.agents/skills/qa-pilot', './assets/skills/qa-pilot', { recursive: true }); fs.rmSync('./assets/web', { recursive: true, force: true }); fs.cpSync('../../client/dist', './assets/web', { recursive: true });\"",
+    "build": "npm run build-web && npm run copy-assets && tsc",
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts",
     "test:adapters": "node dist/cli/verify-adapters.js",
     "test:cli": "node dist/cli/verify-cli.js && node dist/cli/verify-adapters.js && node dist/cli/verify-search.js",
-    "test:server": "node dist/verify-suite-management.js && node dist/verify-auth-session.js",
+    "test:server": "node dist/verify-suite-management.js && node dist/verify-auth-session.js && node dist/verify-knowledge-graph.js",
     "test": "npm run test:cli && npm run test:server"
   },
   "dependencies": {

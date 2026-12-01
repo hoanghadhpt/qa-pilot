@@ -6,6 +6,7 @@ import envsRouter from './routes/envs';
 import runnerRouter from './routes/runner';
 import generatorRouter from './routes/generator';
 import gitRouter from './routes/git';
+import knowledgeRouter from './routes/knowledge';
 
 const app = express();
 
@@ -21,6 +22,7 @@ app.use('/api/envs', envsRouter);
 app.use('/api/runner', runnerRouter);
 app.use('/api/generator', generatorRouter);
 app.use('/api/git', gitRouter);
+app.use('/api/knowledge', knowledgeRouter);
 
 app.listen(config.port, () => {
   console.log(`QA Pilot Server đang chạy tại http://localhost:${config.port}`);

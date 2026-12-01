@@ -1,5 +1,7 @@
 import { browserManager } from '../engine/browserManager.js';
 import { authManager } from '../engine/authManager.js';
+import { reportManager } from '../engine/reportManager.js';
+import { knowledgeFeedbackLoop } from '../knowledge/index.js';
 
 export interface AuthLoadArgs {
   role: string;
@@ -22,6 +24,20 @@ export async function handleAuthLoad(args: AuthLoadArgs) {
   if (targetUrl) {
     await page.goto(targetUrl, { waitUntil: 'load', timeout: 30000 });
     navInfo = ` và đã điều hướng đến ${targetUrl}`;
+  }
+
+  try {
+    const session = reportManager.getCurrentSession();
+    knowledgeFeedbackLoop.onAuthEvent({
+      action: 'load',
+      role,
+      domains: statusResult.domains,
+      statusMessage: statusResult.message,
+      activeEnv: session?.environment.name,
+      url: targetUrl || session?.currentUrl,
+    });
+  } catch {
+    // Non-fatal
   }
 
   let warningPrefix = '';

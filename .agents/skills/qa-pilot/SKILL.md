@@ -65,6 +65,11 @@ node scripts/search-heuristics.js --list-categories
 
 ## 3. STANDARD MULTI-TURN WORKFLOW
 
+### Step 0: Recall Adaptive Knowledge Graph (Before Testing)
+- Call `qa_knowledge_query` with the target `url`, `appId`, or `environment` before planning or executing tests to recall known UI patterns, business rules, auth quirks, flaky workarounds, and recurring defects.
+- Note that `qa_navigate` also automatically recalls top-weighted hints and updates knowledge links.
+- **Strict App Isolation**: Independent apps are strictly isolated in the Knowledge Graph (each app has its own scoped `env`, `page`, `suite`, `role` nodes). NEVER set `allowCrossAppLinks: true` unless the user explicitly asks to link two apps together in the current chat session.
+
 ### Step 1: Survey & Test Matrix Planning
 - Navigate to the target page via `qa_navigate` or `qa_plan_test_matrix`.
 - Inspect inputs, dropdowns, buttons, and required indicators.
@@ -77,9 +82,11 @@ node scripts/search-heuristics.js --list-categories
 - **Run Boundary & Negative Tests**: Inject invalid format or boundary payloads to verify validation gates.
 - **Run State Verification**: Test Reset/Refresh buttons and verify fields are cleared.
 
-### Step 3: Diagnostic Report & Test-as-Code Export
+### Step 3: Diagnostic Report, Knowledge Update & Test-as-Code Export
 - Call `qa_get_report` or `qa_get_suite_report` to generate the interactive HTML visual timeline and KPI dashboard.
 - Summarize results: Total steps, passed scenarios, defects found, and Triple-Oracle warnings.
+- Persist important newly discovered business rules or workarounds via `qa_knowledge_upsert` (with `pinned: true` for permanent rules) and mark outdated facts via `qa_knowledge_feedback`.
+- Call `qa_knowledge_visualize` when the user wants to inspect the interactive Knowledge Graph (`tests/knowledge/knowledge-graph.html`).
 - Call `qa_export_test` or `qa_export_suite` to translate YAML test suites into clean, reproducible Playwright TypeScript code adhering to Page Object Model and Component Composition.
 
 ---
