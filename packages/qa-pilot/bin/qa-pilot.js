@@ -138,7 +138,7 @@ if (isServer) {
   });
 } else {
   console.log(`
-QA Pilot (v0.1.0) - Agentic AI Web Testing Platform
+QA Pilot (v0.1.1) - Agentic AI Web Testing Platform
 
 Cách dùng:
   qa-pilot -web [--port <n>] [--no-open]    Mở nhanh QA Pilot Web Studio (Test Studio + Knowledge Graph)
